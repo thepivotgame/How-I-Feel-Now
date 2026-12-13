@@ -68,6 +68,12 @@ summary{padding:12px 0;font-weight:700}
 .pair button{flex:1}
 #save{background:var(--accent);color:var(--on)}
 button:disabled{opacity:.5}
+#list li{align-items:center;font-variant-numeric:tabular-nums}
+#list i{flex:1;min-width:40px;height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+#list em{display:block;height:100%}
+#list span{width:9.6em;flex:none}
+#list small{display:block;font-size:.8rem;color:var(--mute)}
+#list b{width:2.2em;text-align:right}
 </style>
 </head>
 <body>
@@ -124,7 +130,7 @@ const load=()=>read(KEY,[]);
 const day=t=>new Date(t).toLocaleDateString("en-GB"),time=t=>new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
 function show(){
   const a=load().sort((x,y)=>x.t-y.t);
-  $("list").innerHTML=a.slice(-5).reverse().map(r=>`<li><span>${day(r.t)} ${time(r.t)}${r.down?" · laying down":""}</span><b>${+r.score}</b></li>`).join("")||"<li>No entries yet.</li>";
+  $("list").innerHTML=a.slice(-5).reverse().map(r=>`<li><span>${day(r.t)} ${time(r.t)}${r.down?"<small>laying down</small>":""}</span><i><em style="width:${+r.score}%;background:hsl(${1.2*r.score} 75% 40%)"></em></i><b>${+r.score}</b></li>`).join("")||"<li>No entries yet.</li>";
   for(const [id,days] of [["week",7],["month",30]]){
     const s=a.filter(r=>r.t>Date.now()-days*864e5).map(r=>+r.score);
     $(id).textContent=s.length?Math.round(s.reduce((x,y)=>x+y,0)/s.length):"–";
