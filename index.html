@@ -48,6 +48,26 @@ button{min-height:44px;margin-top:8px}
 #score{color:hsl(var(--h) 85% var(--tl,28%))}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--tl:62%}}
 :root[data-theme="dark"]{--tl:62%}
+h2{font-size:1.2rem;margin:24px 0 4px}
+#list{list-style:none;margin:0;padding:0}
+#list li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:1rem}
+#msg{min-height:1.4em;margin:8px 0 0;text-align:center}
+ul#days,ul#list{list-style:none;margin:0;padding:0}
+#days li{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:1rem}
+#days i{flex:1;height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+#days em{display:block;height:100%}
+#days b{width:2.2em;text-align:right}
+.avgs{display:flex;gap:8px;margin-top:8px}
+.avgs div{flex:1;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;font-size:.95rem}
+.avgs b{display:block;font-size:2rem}
+summary{padding:12px 0;font-weight:700}
+#conn label{display:block;margin-top:8px}
+#conn input{width:100%;font:inherit;padding:8px;border:2px solid var(--line);border-radius:8px}
+#sync{text-align:center;margin-top:12px}
+.pair{display:flex;gap:8px}
+.pair button{flex:1}
+#save{background:var(--accent);color:var(--on)}
+button:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -59,7 +79,20 @@ button{min-height:44px;margin-top:8px}
 <div id="score">–</div>
 <p id="word"></p>
 </section>
-<button type="button" id="reset">Start again</button>
+<div class="pair"><button type="button" id="save">Submit</button><button type="button" id="reset">Start again</button></div>
+<section id="log">
+<p id="msg" role="status"></p>
+<div class="avgs"><div>Last 7 days<b id="week">–</b></div><div>Last 30 days<b id="month">–</b></div></div>
+<h2>Last 5 entries</h2>
+<ul id="list"></ul>
+<p id="sync" role="status"></p>
+<details id="setup"><summary>Connect to Google Sheet</summary>
+<form id="conn">
+<label for="url">Web app address</label><input id="url" type="url" autocapitalize="off" autocorrect="off" required>
+<label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+<button type="submit">Connect</button>
+</form></details>
+</section>
 </main>
 <script>
 const items=[
@@ -83,7 +116,71 @@ function update(){
 }
 f.addEventListener("input",update);
 update();
-document.getElementById("reset").onclick=()=>{f.reset();update();scrollTo(0,0)};
+
+const KEY="feel-log-v1",CFG="feel-sheet-v1",$=id=>document.getElementById(id);
+function read(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+function write(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+const load=()=>read(KEY,[]);
+const day=t=>new Date(t).toLocaleDateString("en-GB"),time=t=>new Date(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+function show(){
+  const a=load().sort((x,y)=>x.t-y.t);
+  $("list").innerHTML=a.slice(-5).reverse().map(r=>`<li><span>${day(r.t)} ${time(r.t)}${r.down?" · laying down":""}</span><b>${+r.score}</b></li>`).join("")||"<li>No entries yet.</li>";
+  for(const [id,days] of [["week",7],["month",30]]){
+    const s=a.filter(r=>r.t>Date.now()-days*864e5).map(r=>+r.score);
+    $(id).textContent=s.length?Math.round(s.reduce((x,y)=>x+y,0)/s.length):"–";
+  }
+}
+/* send anything not yet in the Sheet; entries stay on the phone either way */
+let busy=false,again=false;
+async function sync(){
+  const c=read(CFG,null);
+  if(!c){$("sync").textContent="Not yet connected to your Google Sheet.";return}
+  if(busy){again=true;return}
+  busy=true;
+  const entries=load().filter(r=>!r.sent).slice(0,200);
+  try{
+    const res=await fetch(c.url,{method:"POST",body:JSON.stringify({key:c.pw,entries}),keepalive:true});
+    const d=await res.json();
+    if(!d.ok){$("sync").textContent=d.error==="password"?"Wrong password. Open Connect and try again.":"The Sheet did not accept the entry."}
+    else{
+      const sent=new Set(entries.map(r=>r.t)),a=load();
+      a.forEach(r=>{if(sent.has(r.t))r.sent=true});
+      const have=new Set(a.map(r=>r.t));
+      d.recent.forEach(r=>{if(!have.has(r.t))a.push({...r,sent:true})});
+      write(KEY,a);show();
+      const left=a.filter(r=>!r.sent).length;
+      if(left)again=true;
+      $("sync").textContent=left?left+" waiting to be sent.":"All entries are in your Google Sheet ✓";
+      $("setup").open=false;
+    }
+  }catch(e){
+    $("sync").textContent="Could not reach the Sheet. "+load().filter(r=>!r.sent).length+" waiting on this phone.";
+  }
+  busy=false;
+  if(again){again=false;sync()}
+}
+/* nothing is saved until Submit is tapped */
+function save(){
+  const a=load(),now=Date.now();
+  a.push({t:now,v:items.map(([id])=>+$(id).value),down:$("bed").checked,score:parseInt($("score").textContent,10)});
+  const ok=write(KEY,a);show();
+  $("msg").textContent=ok?"Saved ✓ "+time(now):"Could not save on this device.";
+  const b=$("save");b.disabled=true;setTimeout(()=>b.disabled=false,2000);
+  sync();
+}
+$("save").onclick=save;
+f.addEventListener("input",()=>{$("msg").textContent=""});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sync()});
+addEventListener("online",sync);
+$("reset").onclick=()=>{$("msg").textContent="";f.reset();update();scrollTo(0,0)};
+$("conn").addEventListener("submit",e=>{
+  e.preventDefault();
+  write(CFG,{url:$("url").value.trim(),pw:$("pw").value});
+  $("sync").textContent="Connecting…";sync();
+});
+const saved=read(CFG,null);
+if(saved){$("url").value=saved.url;$("pw").value=saved.pw}
+show();sync();
 </script>
 </body>
 </html>
