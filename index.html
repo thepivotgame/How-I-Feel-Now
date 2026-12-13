@@ -113,9 +113,9 @@ function update(){
   items.forEach(([id])=>{const r=document.getElementById(id),row=r.parentNode;document.getElementById(id+"-v").textContent=r.value;row.style.setProperty("--h",120-1.2*r.value);row.style.setProperty("--p",r.value/100)});
   const bed=document.getElementById("bed").checked;
   document.getElementById("tired").style.opacity=bed?.35:1;
-  const got=items.filter(([id])=>!(bed&&id==="tired")).map(([id,name])=>{const v=+document.getElementById(id).value;return{name,v}});
-  const sum=got.reduce((a,b)=>a+b.v,0),squares=got.reduce((a,b)=>a+b.v*b.v,0);
-  const s=(sum+squares/100)/got.length;
+  const got=items.filter(([id])=>!(bed&&id==="tired")).map(([id,name])=>{const v=+document.getElementById(id).value;return{id,name,v}});
+  const sum=got.reduce((a,b)=>a+b.v,0),squares=got.reduce((a,b)=>a+b.v*b.v/({sick:50,tingle:200}[b.id]||100),0);
+  const s=(sum+squares)/got.length;
   document.getElementById("score").textContent=Math.max(0,Math.round(100-s))+" / 100";
   document.getElementById("result").style.setProperty("--h",1.2*Math.max(0,Math.round(100-s)));
   document.getElementById("word").textContent=(s<=24?"A good day":s<=56?"A fair day":s<=96?"A hard day":"A very hard day")+"";
