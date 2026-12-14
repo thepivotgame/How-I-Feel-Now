@@ -114,7 +114,7 @@ function update(){
   const bed=document.getElementById("bed").checked;
   document.getElementById("tired").style.opacity=bed?.35:1;
   const got=items.filter(([id])=>!(bed&&id==="tired")).map(([id,name])=>{const v=+document.getElementById(id).value;return{id,name,v}});
-  const sum=got.reduce((a,b)=>a+b.v,0),squares=got.reduce((a,b)=>a+b.v*b.v/({sick:50,tingle:200}[b.id]||100),0);
+  const sum=got.reduce((a,b)=>a+b.v,0),squares=got.reduce((a,b)=>a+({sick:b.v**3/2500,pain:b.v**3/3500,head:b.v**3/3500,tingle:b.v**2/200}[b.id]??b.v**2/100),0);
   const s=(sum+squares)/got.length;
   document.getElementById("score").textContent=Math.max(0,Math.round(100-s))+" / 100";
   document.getElementById("result").style.setProperty("--h",1.2*Math.max(0,Math.round(100-s)));
